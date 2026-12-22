@@ -7,7 +7,9 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-procureflow}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-procureflow_dev_only}
     ports:
-      - "5432:5432"
+      # 5432 may already be used by a local PostgreSQL service. Keep the
+      # project container on its own host port to avoid connecting to the wrong DB.
+      - "5433:5432"
     volumes:
       - procureflow-postgres-data:/var/lib/postgresql/data
     healthcheck:

@@ -2,6 +2,8 @@
 
 The project has six phases and 32 tracked implementation steps. A phase is complete only after its exit evidence passes.
 
+Current checkpoint: Phase 1 local exit gates have passed. The hosted GitHub Actions workflow is configured; running it requires a GitHub remote.
+
 | Phase | Steps | Scope | Exit gate |
 | --- | --- | --- | --- |
 | 1. Foundation | 1-5 | Scope, workflows, architecture, schema/API draft, starter repo, PostgreSQL, CI baseline. | Clean checkout builds; schema and health setup are repeatable. |

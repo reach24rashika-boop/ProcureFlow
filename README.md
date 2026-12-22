@@ -6,7 +6,7 @@ ProcureFlow is a portfolio project for managing a business purchasing workflow: 
 
 ## Project status
 
-Phase 1 is in progress. Product scope, architecture decisions, data model, API outline, repository structure, and project setup are being established before feature implementation.
+Phase 1 foundation is complete locally: the starter projects, database, health endpoint, and frontend checks have passed. The GitHub Actions workflow is ready but has not run on GitHub because no remote is configured yet.
 
 ## Planned stack
 
@@ -57,7 +57,7 @@ mvn spring-boot:run
 
 In a second terminal, run the frontend commands above. The Vite dev server proxies `/api` and `/actuator` to `http://localhost:8080`.
 
-The current machine has no Java runtime, Maven, or Docker, and network DNS currently prevents Homebrew from fetching packages. The backend and database checks are therefore still blocked on local prerequisites; do not mark Phase 1 complete until the full stack and CI exit gates pass.
+The Docker database publishes on host port `5433` so it does not collide with an existing local PostgreSQL service on `5432`. Do not mark Phase 1 complete until the full stack and CI exit gates pass.
 
 ## Documentation
 

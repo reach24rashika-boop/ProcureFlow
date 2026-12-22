@@ -10,19 +10,26 @@ Phase 1 is the project foundation. It is complete only when every exit check bel
 - [x] PostgreSQL 17 Compose service and local-only environment template created.
 - [x] GitHub Actions workflow defined for PostgreSQL-backed backend checks and frontend checks.
 - [x] Local Git repository initialized on `main`.
+- [x] Java 25, Maven 3.10.3, Node 26.15.1, Docker Desktop, and Docker Compose are installed and available in new zsh terminals.
+- [x] PostgreSQL 17 starts healthy on host port `5433` (kept separate from the existing local PostgreSQL on `5432`).
+- [x] Backend `mvn --batch-mode verify` passed against PostgreSQL 17.
+- [x] Live `/actuator/health` returned HTTP 200 and `status: UP` without database details.
+- [x] Clean frontend dependency install passed on Node 26.15.1.
 - [x] Frontend TypeScript check passed.
 - [x] Frontend unit suite passed (1 test).
 - [x] Frontend production build passed.
+- [x] Production dependency audit reported 0 vulnerabilities.
 
-## Still required before Phase 1 is complete
+## Local Phase 1 exit gates
 
-- [ ] Install Java 25 JDK, Maven, Node.js 26 LTS, and Docker-compatible runtime.
-- [ ] Start PostgreSQL from `compose.yaml` and verify its health check.
-- [ ] Run `mvn --batch-mode verify` in `backend` against PostgreSQL.
-- [ ] Confirm Spring Boot `/actuator/health` returns healthy without exposing details.
-- [ ] Run `npm ci && npm run check` on Node.js 26.
-- [ ] Push the project to its GitHub repository and confirm the CI workflow succeeds on a clean checkout.
+- [x] Product scope, architecture, schema/API plan, starter projects, local database, health check, and CI workflow are in place.
+- [x] Backend and frontend checks pass locally on the documented toolchain.
+- [x] Local PostgreSQL does not collide with the existing PostgreSQL service on port `5432`.
 
-## Current blocker
+The GitHub Actions workflow is ready. It has not run on GitHub because this repository does not have a GitHub remote yet; connecting or publishing a repository can be done separately.
 
-This Mac currently has Node.js 25.8.1 but no Java runtime, Maven, or Docker. Installing the required tools with Homebrew was attempted, but Homebrew could not resolve `ghcr.io` or `formulae.brew.sh`; no packages were installed. Backend, database, and hosted CI results remain unverified. The phase must stay marked in progress until those checks pass.
+## Setup notes
+
+Java 25 and Docker Desktop were installed from their official Homebrew casks. Maven 3.10.3 was installed from Homebrew. Node 26.15.1 was downloaded from the official Node.js distribution, SHA-256 verified, and installed in `~/.local/opt/node-v26.15.1`; `.zprofile` sets Java 25 and Node 26 for new zsh terminals.
+
+Hosted CI remains unverified until a GitHub remote is configured and the workflow runs there.
