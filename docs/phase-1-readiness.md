@@ -19,11 +19,13 @@ Phase 1 is the project foundation. It is complete only when every exit check bel
 - [x] Frontend unit suite passed (1 test).
 - [x] Frontend production build passed.
 - [x] Production dependency audit reported 0 vulnerabilities.
+- [x] A clean temporary clone passed the same frontend and backend checks.
 
 ## Local Phase 1 exit gates
 
 - [x] Product scope, architecture, schema/API plan, starter projects, local database, health check, and CI workflow are in place.
 - [x] Backend and frontend checks pass locally on the documented toolchain.
+- [x] A clean local clone builds and passes both test suites against PostgreSQL.
 - [x] Local PostgreSQL does not collide with the existing PostgreSQL service on port `5432`.
 
 The GitHub Actions workflow is ready. It has not run on GitHub because this repository does not have a GitHub remote yet; connecting or publishing a repository can be done separately.
