@@ -35,3 +35,10 @@ The repository-root `Dockerfile` builds the frontend and Spring Boot app into on
 Use the existing Railway Postgres service with a separate `procureflow` schema, for example `jdbc:postgresql://<private-host>:<private-port>/<database>?currentSchema=procureflow`. Bind the username and password to Railway's Postgres variables. Set a new `APP_BOOTSTRAP_ADMIN_EMAIL` and `APP_BOOTSTRAP_ADMIN_PASSWORD` as Railway secrets, `APP_DEMO_SEED=true`, and `SESSION_COOKIE_SECURE=true`. Keep the admin password out of Git and rotate it after sharing the demo if needed. Synthetic vendor/request/order/receipt records are inserted by the demo seed; the demo-only actors have random inaccessible credentials.
 
 The public demo runs on Railway's trial allowance and may stop when the allowance expires or is exhausted. It is for portfolio review, not production purchasing or real supplier data.
+
+
+## Render + Neon free portfolio demo
+
+For a no-cost hosted demo outside Railway, create one Render Docker web service from the GitHub repository root and connect it to a Neon Free Postgres project. The app honors Render's `PORT` variable and should use `/actuator/health` as its health check. Keep `APP_BOOTSTRAP_ADMIN_EMAIL`, `APP_BOOTSTRAP_ADMIN_PASSWORD`, `DATABASE_URL`, and `DATABASE_PASSWORD` in Render's secret environment settings, not in Git. Use the Neon PostgreSQL connection string with TLS required and append `currentSchema=procureflow` to isolate this app. Set `DATABASE_USERNAME` and `DATABASE_PASSWORD` from Neon, and set `APP_DEMO_SEED=true` and `SESSION_COOKIE_SECURE=true`.
+
+Render Free web services sleep after 15 minutes without traffic; the first request after sleep can take about a minute. Render Free Postgres expires after 30 days, so use Neon for the database instead. Neon Free includes 100 CU-hours per project monthly, 1 GB storage per project and 5 GB network transfer per project; compute suspends if monthly limits are exhausted. Treat this as a portfolio demo and keep only synthetic data.
