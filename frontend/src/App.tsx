@@ -1,32 +1,86 @@
-const navigation = ["Dashboard", "Requests", "Purchase orders", "Inventory", "Vendors", "Products"];
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import { api, ApiError } from "./api";
+import type { AppUser, Page, Product, PurchaseRequest, Role, Vendor } from "./api";
+import "./requests.css";
+import { Inventory, Orders, SummaryDashboard } from "./Operations";
+
+type Section = "Dashboard" | "Requests" | "Orders" | "Inventory" | "Products" | "Vendors" | "Users";
+const roles: Role[] = ["ADMIN", "REQUESTER", "APPROVER", "BUYER", "RECEIVER"];
 
 export default function App() {
-  return (
-    <div className="app-shell">
-      <header className="topbar">
-        <a className="brand" href="#dashboard" aria-label="ProcureFlow dashboard">
-          <span className="brand-mark" aria-hidden="true">P</span>
-          <span>ProcureFlow</span>
-        </a>
-        <nav className="main-nav" aria-label="Main navigation">
-          {navigation.map((item, index) => (
-            <a key={item} href={`#${item.toLowerCase().replaceAll(" ", "-")}`} aria-current={index === 0 ? "page" : undefined} className={index === 0 ? "nav-link active" : "nav-link"}>
-              {item}
-            </a>
-          ))}
-        </nav>
-        <div className="profile-chip"><span className="avatar">RY</span><span className="profile-copy"><strong>Workspace</strong><small>Administrator</small></span></div>
-      </header>
-      <main className="page-content">
-        <div className="page-heading"><div><p className="eyebrow">PURCHASING WORKSPACE</p><h1>Good morning</h1><p className="muted">Your operations overview will appear here as each project phase is built.</p></div><span className="phase-pill"><span className="pulse" /> Phase 1 · Foundation</span></div>
-        <section className="starter-grid" aria-label="Project areas">
-          <article className="starter-card"><span className="card-icon blue">01</span><div><h2>Purchase requests</h2><p>Requests will move through a clear approval workflow.</p></div><span className="coming">Coming in Phase 3</span></article>
-          <article className="starter-card"><span className="card-icon teal">02</span><div><h2>Purchase orders</h2><p>Approved demand will become supplier orders.</p></div><span className="coming">Coming in Phase 4</span></article>
-          <article className="starter-card"><span className="card-icon amber">03</span><div><h2>Inventory</h2><p>Every stock change will have a traceable movement.</p></div><span className="coming">Coming in Phase 4</span></article>
-        </section>
-        <section className="foundation-panel"><div className="panel-copy"><span className="status-dot" /><div><h2>Project foundation</h2><p>Product scope, workflow rules, data design, and API boundaries are being established before feature work.</p></div></div><span className="panel-label">IN PROGRESS</span></section>
-        <footer>ProcureFlow <span>Internal purchasing and inventory workspace</span></footer>
-      </main>
-    </div>
-  );
+  const [user, setUser] = useState<AppUser | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [section, setSection] = useState<Section>("Dashboard");
+  const [notice, setNotice] = useState("");
+  useEffect(() => { api<AppUser>("/api/v1/auth/me").then(setUser).catch(() => setUser(null)).finally(() => setLoading(false)); }, []);
+  if (loading) return <main className="auth-shell"><p role="status">Loading ProcureFlow…</p></main>;
+  if (!user) return <Login onLogin={setUser} />;
+  const admin = user.roles.includes("ADMIN");
+  const buyer = user.roles.includes("BUYER");
+  const receiver = user.roles.includes("RECEIVER");
+  const available: Section[] = ["Dashboard", "Requests", ...(admin || buyer || receiver ? ["Orders" as const] : []), "Inventory", "Products", ...(admin || buyer ? ["Vendors" as const] : []), ...(admin ? ["Users" as const] : [])];
+  const current = available.includes(section) ? section : "Dashboard";
+  async function logout() { try { await api<void>("/api/v1/auth/logout", { method: "POST" }); } finally { setUser(null); setSection("Dashboard"); } }
+  return <div className="app-shell"><header className="topbar"><a className="brand" href="#dashboard"><span className="brand-mark">P</span>ProcureFlow</a>
+    <nav className="main-nav" aria-label="Main navigation">{available.map(item => <button key={item} className={`nav-link ${current === item ? "active" : ""}`} aria-current={current === item ? "page" : undefined} onClick={() => { setSection(item); setNotice(""); }}>{item}</button>)}</nav>
+    <div className="profile-chip"><span className="avatar">{user.email.slice(0, 2).toUpperCase()}</span><span className="profile-copy"><strong>{user.email}</strong><small>{user.roles.join(" · ")}</small></span><button className="secondary" onClick={() => void logout()}>Sign out</button></div></header>
+    <main className="page-content"><div className="page-heading"><div><p className="eyebrow">PURCHASING WORKSPACE</p><h1>{current === "Dashboard" ? "Workspace overview" : current}</h1><p className="muted">Signed in as {user.email}</p></div><span className="phase-pill"><span className="pulse" /> Phase 3 · Requests &amp; approvals</span></div>
+      {notice && <p className="notice" role="status">{notice}</p>}
+      {current === "Dashboard" && <SummaryDashboard />}
+      {current === "Requests" && <Requests user={user} />}{current === "Orders" && <Orders user={user} />}{current === "Inventory" && <Inventory />}{current === "Products" && <Products admin={admin} />}{current === "Vendors" && <Vendors />}{current === "Users" && <Users />}
+      <footer>ProcureFlow <span>Internal purchasing and inventory workspace</span></footer></main></div>;
 }
+
+function Login({ onLogin }: { onLogin: (user: AppUser) => void }) {
+  const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
+  async function submit(event: FormEvent) { event.preventDefault(); setError(""); setBusy(true); try { onLogin(await api<AppUser>("/api/v1/auth/login", { method: "POST", body: { email, password } })); } catch (e) { setError(e instanceof ApiError && e.status === 429 ? "Too many attempts. Try again later." : "Sign-in failed. Check your email and password."); } finally { setBusy(false); } }
+  return <main className="auth-shell"><form className="auth-card" onSubmit={submit}><a className="brand" href="#login"><span className="brand-mark">P</span>ProcureFlow</a><p className="eyebrow">SECURE WORKSPACE</p><h1>Sign in</h1><p className="muted">Use the account provided by your administrator.</p><label>Email<input type="email" autoComplete="username" required maxLength={320} value={email} onChange={e => setEmail(e.target.value)} /></label><label>Password<input type="password" autoComplete="current-password" required maxLength={128} value={password} onChange={e => setPassword(e.target.value)} /></label>{error && <p className="error" role="alert">{error}</p>}<button className="primary full" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button></form></main>;
+}
+
+function Products({ admin }: { admin: boolean }) {
+  const [data, setData] = useState<Page<Product> | null>(null); const [q, setQ] = useState(""); const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
+  async function load(query = q, page = 0) { setBusy(true); setError(""); try { setData(await api<Page<Product>>(`/api/v1/products?q=${encodeURIComponent(query)}&page=${page}&size=20&sort=name&direction=asc`)); } catch { setError("Products could not be loaded."); } finally { setBusy(false); } }
+  useEffect(() => { void load(""); }, []);
+  async function create(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const f = new FormData(event.currentTarget); setError(""); try { await api("/api/v1/products", { method: "POST", body: { sku: f.get("sku"), name: f.get("name"), unit: f.get("unit"), reorderPoint: Number(f.get("reorderPoint")) } }); event.currentTarget.reset(); await load(); } catch (e) { setError(message(e)); } }
+  return <section className="data-panel"><div className="section-head"><div><h2>Product catalogue</h2><p className="muted">Active catalogue records</p></div><form className="search" onSubmit={e => { e.preventDefault(); void load(q); }}><label className="sr-only" htmlFor="product-search">Search products</label><input id="product-search" value={q} maxLength={100} placeholder="Search SKU or name" onChange={e => setQ(e.target.value)} /><button className="secondary">Search</button></form></div>{admin && <form className="inline-form" onSubmit={create}><label>SKU<input name="sku" required minLength={2} maxLength={64} /></label><label>Product name<input name="name" required minLength={2} maxLength={120} /></label><label>Unit<select name="unit"><option>each</option><option>box</option><option>kg</option><option>g</option><option>liter</option><option>m</option><option>set</option></select></label><label>Reorder point<input name="reorderPoint" type="number" min="0" defaultValue="0" /></label><button className="primary">Add product</button></form>}{error && <p className="error" role="alert">{error}</p>}{busy && <p role="status">Loading products…</p>}<div className="table-wrap"><table><thead><tr><th>SKU</th><th>Product</th><th>Unit</th><th>On hand</th><th>Status</th></tr></thead><tbody>{data?.content.map(p => <tr key={p.id}><td>{p.sku}</td><td><strong>{p.name}</strong><small>{p.description}</small></td><td>{p.unit}</td><td>{p.onHand}</td><td>{p.active ? "Active" : "Inactive"}</td></tr>)}{data?.content.length === 0 && <tr><td colSpan={5}>No products found.</td></tr>}</tbody></table></div><Pager data={data} onPage={p => void load(q, p)} /></section>;
+}
+
+function Vendors() {
+  const [data, setData] = useState<Page<Vendor> | null>(null); const [q, setQ] = useState(""); const [error, setError] = useState("");
+  async function load(query = q, page = 0) { setError(""); try { setData(await api<Page<Vendor>>(`/api/v1/vendors?q=${encodeURIComponent(query)}&page=${page}&size=20&sort=name&direction=asc`)); } catch (e) { setError(message(e)); } }
+  useEffect(() => { void load(""); }, []);
+  async function create(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const f = new FormData(event.currentTarget); try { await api("/api/v1/vendors", { method: "POST", body: { name: f.get("name"), contactName: f.get("contactName") || null, email: f.get("email") || null, phone: f.get("phone") || null } }); event.currentTarget.reset(); await load(); } catch (e) { setError(message(e)); } }
+  return <section className="data-panel"><div className="section-head"><div><h2>Vendor directory</h2><p className="muted">Supplier contact records</p></div><form className="search" onSubmit={e => { e.preventDefault(); void load(q); }}><label className="sr-only" htmlFor="vendor-search">Search vendors</label><input id="vendor-search" value={q} maxLength={100} placeholder="Search vendors" onChange={e => setQ(e.target.value)} /><button className="secondary">Search</button></form></div><form className="inline-form" onSubmit={create}><label>Vendor name<input name="name" required minLength={2} maxLength={160} /></label><label>Contact<input name="contactName" maxLength={120} /></label><label>Email<input name="email" type="email" maxLength={320} /></label><label>Phone<input name="phone" type="tel" maxLength={40} /></label><button className="primary">Add vendor</button></form>{error && <p className="error" role="alert">{error}</p>}<div className="table-wrap"><table><thead><tr><th>Vendor</th><th>Contact</th><th>Email</th><th>Phone</th><th>Status</th></tr></thead><tbody>{data?.content.map(v => <tr key={v.id}><td>{v.name}</td><td>{v.contactName ?? "—"}</td><td>{v.email ?? "—"}</td><td>{v.phone ?? "—"}</td><td>{v.active ? "Active" : "Inactive"}</td></tr>)}{data?.content.length === 0 && <tr><td colSpan={5}>No vendors found.</td></tr>}</tbody></table></div><Pager data={data} onPage={p => void load(q, p)} /></section>;
+}
+
+function Users() {
+  const [data, setData] = useState<Page<AppUser> | null>(null); const [error, setError] = useState("");
+  async function load() { try { setData(await api<Page<AppUser>>("/api/v1/users?page=0&size=100&sort=email&direction=asc")); } catch { setError("Users could not be loaded."); } }
+  useEffect(() => { void load(); }, []);
+  async function create(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const f = new FormData(event.currentTarget); const selected = roles.filter(r => f.getAll("roles").includes(r)); try { await api("/api/v1/users", { method: "POST", body: { email: f.get("email"), password: f.get("password"), roles: selected } }); event.currentTarget.reset(); await load(); } catch (e) { setError(message(e)); } }
+  return <section className="data-panel"><div className="section-head"><div><h2>User access</h2><p className="muted">Passwords are sent only to the server and are never displayed.</p></div></div><form className="user-form" onSubmit={create}><label>Email<input type="email" name="email" required maxLength={320} /></label><label>Temporary password<input type="password" name="password" required minLength={12} maxLength={72} autoComplete="new-password" /></label><fieldset><legend>Roles</legend>{roles.map(r => <label className="check" key={r}><input type="checkbox" name="roles" value={r} />{r}</label>)}</fieldset><button className="primary">Create user</button></form>{error && <p className="error" role="alert">{error}</p>}<div className="table-wrap"><table><thead><tr><th>Email</th><th>Roles</th><th>Status</th></tr></thead><tbody>{data?.content.map(u => <tr key={u.id}><td>{u.email}</td><td>{u.roles.join(", ")}</td><td>{u.active ? "Active" : "Inactive"}</td></tr>)}</tbody></table></div></section>;
+}
+
+function Requests({ user }: { user: AppUser }) {
+  const requester = user.roles.includes("ADMIN") || user.roles.includes("REQUESTER");
+  const approver = user.roles.includes("ADMIN") || user.roles.includes("APPROVER");
+  const [items, setItems] = useState<PurchaseRequest[]>([]); const [products, setProducts] = useState<Product[]>([]);
+  const [selected, setSelected] = useState<PurchaseRequest | null>(null); const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
+  const [title, setTitle] = useState(""); const [reason, setReason] = useState(""); const [lines, setLines] = useState<Array<{ productId: string; quantity: number; estimatedUnitPriceMinor: number }>>([]); const [comment, setComment] = useState("");
+  async function load() { setError(""); try { const page = await api<Page<PurchaseRequest>>("/api/v1/purchase-requests?page=0&size=100&sort=createdAt&direction=desc"); setItems(page.content); if (selected) { const detail = await api<PurchaseRequest>(`/api/v1/purchase-requests/${selected.id}`); setSelected(detail); setTitle(detail.title); setReason(detail.reason); setLines(detail.lines.map(line => ({ productId: line.productId, quantity: line.quantity, estimatedUnitPriceMinor: line.estimatedUnitPriceMinor }))); } } catch (e) { setError(message(e)); } }
+  useEffect(() => { void load(); if (requester) api<Page<Product>>("/api/v1/products?page=0&size=100&sort=name&direction=asc").then(page => setProducts(page.content)).catch(() => setError("Product list could not be loaded.")); }, []);
+  async function open(item: PurchaseRequest) { try { const detail = await api<PurchaseRequest>(`/api/v1/purchase-requests/${item.id}`); setSelected(detail); setTitle(detail.title); setReason(detail.reason); setLines(detail.lines.map(line => ({ productId: line.productId, quantity: line.quantity, estimatedUnitPriceMinor: line.estimatedUnitPriceMinor }))); setError(""); } catch (e) { setError(message(e)); } }
+  function newDraft() { setSelected(null); setTitle(""); setReason(""); setLines([{ productId: products[0]?.id ?? "", quantity: 1, estimatedUnitPriceMinor: 0 }]); setError(""); }
+  async function save(event: FormEvent) { event.preventDefault(); setError(""); setBusy(true); try { const payload = { title, reason, lines }; const saved = selected ? await api<PurchaseRequest>(`/api/v1/purchase-requests/${selected.id}`, { method: "PATCH", body: { ...payload, version: selected.version } }) : await api<PurchaseRequest>("/api/v1/purchase-requests", { method: "POST", body: payload }); setSelected(saved); setTitle(saved.title); setReason(saved.reason); setLines(saved.lines.map(l => ({ productId: l.productId, quantity: l.quantity, estimatedUnitPriceMinor: l.estimatedUnitPriceMinor }))); await load(); } catch (e) { setError(message(e)); } finally { setBusy(false); } }
+  async function submitRequest() { if (!selected) return; try { const result = await api<PurchaseRequest>(`/api/v1/purchase-requests/${selected.id}/submit`, { method: "POST", body: { version: selected.version } }); setSelected(result); await load(); } catch (e) { setError(message(e)); } }
+  async function decide(decision: "APPROVE" | "REJECT") { if (!selected) return; try { const result = await api<PurchaseRequest>(`/api/v1/purchase-requests/${selected.id}/decision`, { method: "POST", body: { decision, comment, version: selected.version } }); setSelected(result); await load(); } catch (e) { setError(message(e)); } }
+  const editable = requester && (!selected || (selected.status === "DRAFT" && (user.id === selected.requesterId || user.roles.includes("ADMIN"))));
+  return <section className="data-panel"><div className="section-head"><div><h2>Purchase requests &amp; approvals</h2><p className="muted">Draft requests, submit them for review, and keep each decision in the audit trail.</p></div>{requester && <button className="primary" onClick={newDraft}>New request</button>}</div>{error && <p className="error" role="alert">{error}</p>}
+    {selected ? <div className="request-detail"><button className="secondary" onClick={() => setSelected(null)}>← All requests</button><div className="request-title"><div><h3>{selected.title}</h3><span className={`status-badge ${selected.status.toLowerCase()}`}>{selected.status}</span></div><small>Requested by {selected.requesterEmail} · version {selected.version}</small></div>
+      {editable ? <form className="request-form" onSubmit={save}><label>Title<input value={title} required maxLength={160} onChange={e => setTitle(e.target.value)} /></label><label>Business reason<textarea value={reason} required maxLength={2000} rows={3} onChange={e => setReason(e.target.value)} /></label><div className="request-lines"><h3>Items</h3>{lines.map((line, index) => <div className="request-line" key={`${index}-${line.productId}`}><label>Product<select required value={line.productId} onChange={e => setLines(current => current.map((item, i) => i === index ? { ...item, productId: e.target.value } : item))}><option value="">Select product</option>{products.filter(p => p.active).map(p => <option key={p.id} value={p.id}>{p.sku} · {p.name}</option>)}</select></label><label>Quantity<input type="number" required min="1" max="1000000" value={line.quantity} onChange={e => setLines(current => current.map((item, i) => i === index ? { ...item, quantity: Number(e.target.value) } : item))} /></label><label>Estimate per unit (minor units)<input type="number" required min="0" value={line.estimatedUnitPriceMinor} onChange={e => setLines(current => current.map((item, i) => i === index ? { ...item, estimatedUnitPriceMinor: Number(e.target.value) } : item))} /></label><button type="button" className="secondary" disabled={lines.length <= 1} onClick={() => setLines(current => current.filter((_, i) => i !== index))}>Remove</button></div>)}<button type="button" className="secondary" disabled={lines.length >= 100} onClick={() => setLines(current => [...current, { productId: products.find(p => !current.some(line => line.productId === p.id))?.id ?? "", quantity: 1, estimatedUnitPriceMinor: 0 }])}>Add item</button></div><button className="primary" disabled={busy || !lines.length}>{busy ? "Saving…" : selected ? "Save draft" : "Create draft"}</button>{selected && <button type="button" className="primary" disabled={busy} onClick={() => void submitRequest()}>Submit for approval</button>}</form> : <><p className="muted">{selected.reason}</p><div className="table-wrap"><table><thead><tr><th>SKU</th><th>Item</th><th>Quantity</th><th>Estimated unit price</th></tr></thead><tbody>{selected.lines.map(line => <tr key={line.id}><td>{line.sku}</td><td>{line.productName}</td><td>{line.quantity}</td><td>{(line.estimatedUnitPriceMinor / 100).toFixed(2)}</td></tr>)}</tbody></table></div>{approver && selected.status === "SUBMITTED" && selected.requesterId !== user.id && <div className="decision-box"><label>Decision comment<textarea value={comment} maxLength={1000} rows={2} onChange={e => setComment(e.target.value)} /></label><button className="primary" onClick={() => void decide("APPROVE")}>Approve</button><button className="secondary" onClick={() => void decide("REJECT")}>Reject</button></div>}{selected.decision && <p className="notice">{selected.decision} by {selected.approverEmail}{selected.decisionComment ? ` · ${selected.decisionComment}` : ""}</p>}</>}
+      <div className="audit-list"><h3>Audit trail</h3>{selected.audit.map((entry, i) => <p key={`${entry.createdAt}-${i}`}><strong>{entry.action}</strong> · {entry.actorEmail} <span>{entry.createdAt ? new Date(entry.createdAt).toLocaleString() : ""}</span></p>)}</div></div> : <div className="request-list">{items.map(item => <button className="request-row" key={item.id} onClick={() => void open(item)}><span><strong>{item.title}</strong><small>{item.requesterEmail} · {item.lines.length} item(s)</small></span><span className={`status-badge ${item.status.toLowerCase()}`}>{item.status}</span><span aria-hidden="true">→</span></button>)}{items.length === 0 && <p className="muted">No requests yet.</p>}</div>}</section>;
+}
+
+function Pager({ data, onPage }: { data: Page<unknown> | null; onPage: (page: number) => void }) { if (!data || data.totalPages < 2) return null; return <div className="pager"><span>{data.totalElements} records · page {data.page + 1} of {data.totalPages}</span><button className="secondary" disabled={data.page === 0} onClick={() => onPage(data.page - 1)}>Previous</button><button className="secondary" disabled={data.page + 1 >= data.totalPages} onClick={() => onPage(data.page + 1)}>Next</button></div>; }
+function message(error: unknown) { return error instanceof ApiError ? error.message : "Request could not be completed."; }

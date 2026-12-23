@@ -1,0 +1,1 @@
+ALTER TABLE receipts ALTER COLUMN payload_hash TYPE VARCHAR(64);

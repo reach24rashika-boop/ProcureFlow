@@ -1,6 +1,6 @@
-# Data Model Draft
+# Data Model
 
-The final schema is implemented in later phases. This draft defines entity ownership and integrity requirements before migrations are written.
+Phases 1-3 are implemented as Flyway migrations. The remaining purchase order, receipt, stock movement, and notification tables are planned for later phases.
 
 | Entity | Important attributes | Rules |
 | --- | --- | --- |

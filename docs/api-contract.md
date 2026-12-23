@@ -4,19 +4,25 @@ All JSON API routes are under `/api/v1`. Request and response DTOs are explicit 
 
 | Method and path | Operation | Main role |
 | --- | --- | --- |
-| POST `/auth/login` | Create session | Public, rate limited |
-| POST `/auth/logout` | Revoke current session | Authenticated |
+| GET `/auth/csrf` | Obtain a session-bound CSRF token | Public |
+| POST `/auth/login` | Create a session | Public, CSRF protected, rate limited |
+| GET `/auth/me` | Return current user and roles | Authenticated |
+| POST `/auth/logout` | Revoke current session | Authenticated, CSRF protected |
+| GET `/users` | Search users | Admin |
+| POST `/users` | Create a user and role assignments | Admin |
+| PATCH `/users/{id}` | Change roles or deactivate | Admin |
 | GET `/products` | Search products | Authenticated |
-| POST `/products` | Create product | Admin/catalogue manager |
-| PATCH `/products/{id}` | Update/deactivate product | Admin/catalogue manager |
+| POST `/products` | Create product | Admin |
+| PATCH `/products/{id}` | Update/deactivate product | Admin |
 | GET `/vendors` | Search vendors | Buyer/admin |
 | POST `/vendors` | Create vendor | Buyer/admin |
-| POST `/purchase-requests` | Create draft request | Requester/admin |
-| GET `/purchase-requests` | List scoped requests | Role-scoped |
-| GET `/purchase-requests/{id}` | Get request and history | Resource-scoped |
-| PATCH `/purchase-requests/{id}` | Edit draft | Request owner/admin |
-| POST `/purchase-requests/{id}/submit` | Submit for approval | Requester/admin |
-| POST `/purchase-requests/{id}/decision` | Approve/reject | Assigned approver/admin |
+| PATCH `/vendors/{id}` | Update/deactivate vendor | Buyer/admin |
+| POST `/purchase-requests` | Create a draft with one or more product lines | Requester/admin |
+| GET `/purchase-requests` | List own requests, or all requests for approver/admin | Role-scoped |
+| GET `/purchase-requests/{id}` | Get request, decision, and audit history | Owner/approver/admin; other roles receive 404 |
+| PATCH `/purchase-requests/{id}` | Replace draft fields and lines with current version | Request owner/admin |
+| POST `/purchase-requests/{id}/submit` | Submit a non-empty current draft | Requester/admin |
+| POST `/purchase-requests/{id}/decision` | Approve/reject a submitted request with current version | Approver/admin, never the requester |
 | POST `/purchase-orders` | Create from approved request | Buyer/admin |
 | POST `/purchase-orders/{id}/send` | Mark sent and queue notification | Buyer/admin |
 | POST `/purchase-orders/{id}/receipts` | Record partial/full receipt | Receiver/admin |
@@ -64,4 +70,6 @@ Content-Type: application/json
 - Never trust user-supplied actor ID, role, calculated totals, current stock, or status transition.
 - Use allowlisted sort keys and stable secondary ordering.
 - Include current resource version for mutable drafts and reject stale writes with `409`.
+- Request transitions are `DRAFT -> SUBMITTED -> APPROVED|REJECTED`; final decisions cannot be changed through the API.
+- Request lines retain SKU/name snapshots. Approval decisions and safe audit events are persisted transactionally with each transition.
 - Return only fields needed by that screen; avoid leaking internal persistence or provider data.

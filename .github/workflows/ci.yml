@@ -41,9 +41,19 @@ jobs:
           DATABASE_URL: jdbc:postgresql://localhost:5432/procureflow
           DATABASE_USERNAME: procureflow
           DATABASE_PASSWORD: procureflow_ci_only
+      - name: Scan backend dependencies
+        working-directory: backend
+        run: mvn --batch-mode org.owasp:dependency-check-maven:13.1.0:check -DfailBuildOnCVSS=7
+        env:
+          DATABASE_URL: jdbc:postgresql://localhost:5432/procureflow
+          DATABASE_USERNAME: procureflow
+          DATABASE_PASSWORD: procureflow_ci_only
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
       - name: Verify frontend
         working-directory: frontend
         run: npm run check
+      - name: Audit frontend dependencies
+        working-directory: frontend
+        run: npm audit --audit-level=high

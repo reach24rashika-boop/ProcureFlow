@@ -1,0 +1,45 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: procureflow
+      POSTGRES_USER: procureflow
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set a unique production database password}
+    volumes:
+      - procureflow-production-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U procureflow -d procureflow"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/procureflow
+      DATABASE_USERNAME: procureflow
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set a unique production database password}
+      SESSION_COOKIE_SECURE: "true"
+      APP_BOOTSTRAP_ADMIN_EMAIL: ${APP_BOOTSTRAP_ADMIN_EMAIL:?Set the first administrator email}
+      APP_BOOTSTRAP_ADMIN_PASSWORD: ${APP_BOOTSTRAP_ADMIN_PASSWORD:?Set a unique administrator password}
+      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-}
+      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
+      PROCUREFLOW_MAIL_FROM: ${PROCUREFLOW_MAIL_FROM:-no-reply@procureflow.invalid}
+      PROCUREFLOW_OUTBOX_ENABLED: ${PROCUREFLOW_OUTBOX_ENABLED:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:8080"
+    depends_on:
+      backend:
+        condition: service_started
+
+volumes:
+  procureflow-production-data:
