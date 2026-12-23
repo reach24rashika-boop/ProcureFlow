@@ -5,7 +5,7 @@ RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
-FROM maven:3.9-eclipse-temurin-25 AS backend-build
+FROM maven:3.10.2-eclipse-temurin-27 AS backend-build
 WORKDIR /app/backend
 COPY backend/pom.xml ./
 COPY backend/src ./src
